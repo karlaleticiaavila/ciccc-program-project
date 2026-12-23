@@ -1,5 +1,8 @@
 "use client";
 
+import { getApiUrl } from "../../lib/api";
+
+import { useSession } from "next-auth/react";
 import { ChangeEvent, FormEvent, useState } from "react";
 
 type EvidenceType =
@@ -31,6 +34,7 @@ export default function CreateEvidenceForm({
   milestoneId,
   onEvidenceCreated,
 }: CreateEvidenceFormProps) {
+  const { data: session } = useSession();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<EvidenceType>("github");
   const [url, setUrl] = useState("");
@@ -55,6 +59,7 @@ export default function CreateEvidenceForm({
     event.preventDefault();
 
     try {
+      if (!session?.accessToken) throw new Error("Please sign in to add evidence.");
       setIsSubmitting(true);
       setError("");
 
@@ -80,9 +85,10 @@ export default function CreateEvidenceForm({
       }
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/evidence`,
+        `${getApiUrl()}/api/evidence`,
         {
           method: "POST",
+          headers: { Authorization: `Bearer ${session.accessToken}` },
           body: formData,
         }
       );

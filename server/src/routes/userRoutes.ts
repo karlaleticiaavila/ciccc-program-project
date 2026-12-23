@@ -1,6 +1,7 @@
 import express from "express";
+import { requireOAuthBridge } from "../middleware/oauthBridge.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
 import {
-  createUser,
   getUsers,
   syncGoogleUser,
   syncAppleUser,
@@ -10,16 +11,15 @@ import {
 
 const router = express.Router();
 
-router.post("/", createUser);
 
-router.post("/sync", syncGoogleUser);
+router.post("/sync", requireOAuthBridge, syncGoogleUser);
 
-router.post("/sync-apple", syncAppleUser);
+router.post("/sync-apple", requireOAuthBridge, syncAppleUser);
 
 router.post("/register", registerWithEmail);
 
 router.post("/login", loginWithEmail);
 
-router.get("/", getUsers);
+router.get("/", authMiddleware, getUsers);
 
 export default router;

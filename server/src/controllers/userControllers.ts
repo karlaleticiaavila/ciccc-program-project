@@ -1,8 +1,13 @@
 
 import { Request, Response } from "express";
-import User from "../models/User.js";
+import User, { type IUser } from "../models/User.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+
+const safeUser = (user: IUser) => ({
+  _id: user._id, name: user.name, email: user.email,
+  role: user.role, bio: user.bio, profilePicture: user.profilePicture
+});
 
 const createAccessToken = (userId: string): string => {
   const jwtSecret = process.env.JWT_SECRET;
@@ -21,33 +26,6 @@ const createAccessToken = (userId: string): string => {
     }
   );
 };
-export const createUser = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
-  try {
-    const { name, email, role, bio, profilePicture } = req.body;
-
-    const newUser = await User.create({
-      name,
-      email,
-      role,
-      bio,
-      profilePicture,
-    });
-
-    res.status(201).json({
-      message: "User created successfully",
-      user: newUser,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Error creating user",
-      error,
-    });
-  }
-};
-
 export const syncGoogleUser = async (
   req: Request,
   res: Response
@@ -55,7 +33,7 @@ export const syncGoogleUser = async (
   try {
     const { googleId, name, email, profilePicture } = req.body;
 
-    if (!googleId || !name || !email) {
+    if (typeof googleId !== "string" || !googleId || typeof name !== "string" || !name || typeof email !== "string" || !email) {
       res.status(400).json({
         message: "googleId, name and email are required",
       });
@@ -65,13 +43,10 @@ export const syncGoogleUser = async (
     const normalizedEmail = email.toLowerCase().trim();
 
     let user = await User.findOne({
-      $or: [{ googleId }, { email: normalizedEmail }],
+      googleId,
     });
 
     if (user) {
-      if (!user.googleId) {
-        user.googleId = googleId;
-      }
 
       if (profilePicture) {
         user.profilePicture = profilePicture;
@@ -85,13 +60,17 @@ export const syncGoogleUser = async (
 
       res.status(200).json({
         message: "User already exists",
-        user,
+        user: safeUser(user),
         accessToken,
       });
 
       return;
     }
 
+    if (await User.exists({ email: normalizedEmail })) {
+      res.status(409).json({ message: "Existing account requires verified account linking" });
+      return;
+    }
     user = await User.create({
       googleId,
       name,
@@ -106,7 +85,7 @@ export const syncGoogleUser = async (
 
     res.status(201).json({
       message: "User created successfully",
-      user,
+      user: safeUser(user),
       accessToken,
     });
   } catch (error) {
@@ -125,7 +104,7 @@ export const syncAppleUser = async (
   try {
     const { appleId, name, email } = req.body;
 
-    if (!appleId) {
+    if (typeof appleId !== "string" || !appleId || (email !== undefined && typeof email !== "string")) {
       res.status(400).json({
         message: "appleId is required",
       });
@@ -140,17 +119,6 @@ export const syncAppleUser = async (
       appleId,
     });
 
-    if (!user && normalizedEmail) {
-      user = await User.findOne({
-        email: normalizedEmail,
-      });
-
-      if (user && !user.appleId) {
-        user.appleId = appleId;
-        await user.save();
-      }
-    }
-
     if (!user) {
       if (!normalizedEmail) {
         res.status(400).json({
@@ -160,6 +128,10 @@ export const syncAppleUser = async (
         return;
       }
 
+      if (await User.exists({ email: normalizedEmail })) {
+        res.status(409).json({ message: "Existing account requires verified account linking" });
+        return;
+      }
       user = await User.create({
         appleId,
         name: name || "Apple User",
@@ -175,7 +147,7 @@ export const syncAppleUser = async (
 
     res.status(200).json({
       message: "Apple user synced successfully",
-      user,
+      user: safeUser(user),
       accessToken,
     });
   } catch (error) {
@@ -197,9 +169,9 @@ export const registerWithEmail = async (
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
+    if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() || typeof password !== "string" || password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       res.status(400).json({
-        message: "Name, email and password are required",
+        message: "Name, email and a password of at least 8 characters and at most 72 bytes are required",
       });
       return;
     }
@@ -233,7 +205,7 @@ export const registerWithEmail = async (
 
     res.status(201).json({
       message: "Account created successfully",
-      user,
+      user: safeUser(user),
       accessToken,
     });
   } catch (error) {
@@ -255,7 +227,7 @@ export const loginWithEmail = async (
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password || Buffer.byteLength(password, "utf8") > 72) {
       res.status(400).json({
         message: "Email and password are required",
       });
@@ -266,7 +238,7 @@ export const loginWithEmail = async (
 
     const user = await User.findOne({
       email: normalizedEmail,
-    });
+    }).select("+passwordHash");
 
     if (!user || !user.passwordHash) {
       res.status(401).json({
@@ -293,7 +265,7 @@ export const loginWithEmail = async (
 
     res.status(200).json({
       message: "Login successful",
-      user,
+      user: safeUser(user),
       accessToken,
     });
   } catch (error) {
@@ -310,13 +282,12 @@ export const getUsers = async (
   res: Response
 ): Promise<void> => {
   try {
-    const users = await User.find();
+    const users = await User.find().select("name profilePicture role bio");
 
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({
       message: "Error getting users",
-      error,
     });
   }
 };

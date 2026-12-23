@@ -1,5 +1,7 @@
 "use client";
 
+import { getApiUrl } from "../../lib/api";
+
 import { FormEvent, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -19,8 +21,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:5000";
+    getApiUrl();
 
   const handleCredentialsSubmit = async (
     event: FormEvent<HTMLFormElement>

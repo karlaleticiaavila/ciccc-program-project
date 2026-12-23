@@ -1,5 +1,9 @@
 "use client";
 
+import type { Evidence } from "../../lib/types/evidence";
+
+import { getApiUrl } from "../../lib/api";
+
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 
@@ -7,20 +11,6 @@ import type { Milestone } from "../../lib/types/milestone";
 import CreateEvidenceForm from "./CreateEvidenceForm";
 import EditMilestoneForm from "./EditMilestoneForm";
 
-type Evidence = {
-  _id: string;
-  title: string;
-  type:
-    | "image"
-    | "certificate"
-    | "link"
-    | "github"
-    | "video"
-    | "document";
-  url: string;
-  description?: string;
-  milestoneId: string;
-};
 
 type MilestoneCardProps = {
   milestone: Milestone | null;
@@ -54,7 +44,7 @@ export default function MilestoneCard({
   const [copyMessage, setCopyMessage] = useState("");
 
   const fetchEvidence = useCallback(async () => {
-    if (!milestone) {
+    if (!milestone || !session?.accessToken) {
       setEvidences([]);
       return;
     }
@@ -64,7 +54,8 @@ export default function MilestoneCard({
       setEvidenceError("");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/evidence/milestone/${milestone._id}`
+        `${getApiUrl()}/api/evidence/milestone/${milestone._id}`,
+        { headers: { Authorization: `Bearer ${session.accessToken}` }, cache: "no-store" }
       );
 
       if (!response.ok) {
@@ -83,7 +74,7 @@ export default function MilestoneCard({
     } finally {
       setIsEvidenceLoading(false);
     }
-  }, [milestone]);
+  }, [milestone, session?.accessToken]);
 
   useEffect(() => {
     void fetchEvidence();
@@ -111,7 +102,7 @@ export default function MilestoneCard({
       setDeleteError("");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/milestones/${milestone._id}`,
+        `${getApiUrl()}/api/milestones/${milestone._id}`,
         {
           method: "DELETE",
           headers: {
@@ -155,7 +146,7 @@ export default function MilestoneCard({
       setCopyMessage("");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/milestones/${milestone._id}/visibility`,
+        `${getApiUrl()}/api/milestones/${milestone._id}/visibility`,
         {
           method: "PATCH",
           headers: {

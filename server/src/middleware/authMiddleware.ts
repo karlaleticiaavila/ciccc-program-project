@@ -1,53 +1,46 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { isValidObjectId } from "mongoose";
+import User from "../models/User.js";
 
 export interface AuthenticatedRequest extends Request {
-  user?: {
-    userId: string;
-  };
+  user?: { userId: string; role: "user" | "mentor" | "recruiter" };
 }
 
-export const authMiddleware = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void => {
+export const authMiddleware = async (
+  req: AuthenticatedRequest, res: Response, next: NextFunction
+): Promise<void> => {
   try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader) {
-      res.status(401).json({
-        message: "No token provided",
-      });
+    const secret = process.env.JWT_SECRET;
+    const header = req.headers.authorization;
+    if (!secret || !header?.startsWith("Bearer ")) {
+      res.status(401).json({ message: "Unauthorized" });
       return;
     }
-
-    const token = authHeader.split(" ")[1];
-
-    if (!token) {
-      res.status(401).json({
-        message: "Invalid token",
-      });
+    const decoded = jwt.verify(header.slice(7), secret, { algorithms: ["HS256"] });
+    if (typeof decoded === "string" || typeof decoded.userId !== "string" ||
+        !isValidObjectId(decoded.userId)) {
+      res.status(401).json({ message: "Unauthorized" });
       return;
     }
-
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET as string
-    ) as {
-      userId: string;
-    };
-
-    req.user = decoded;
-
+    const user = await User.findById(decoded.userId).select("role");
+    if (!user) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+    req.user = { userId: user.id, role: user.role };
     next();
-  } catch (error) {
-  console.error(
-    "JWT verification failed:",
-    error instanceof Error ? error.message : error
-  );
+  } catch {
+    res.status(401).json({ message: "Unauthorized" });
+  }
+};
 
-  res.status(401).json({
-    message: "Unauthorized",
-  });
-  }}
+export const requireMentor = (
+  req: AuthenticatedRequest, res: Response, next: NextFunction
+): void => {
+  if (req.user?.role !== "mentor") {
+    res.status(403).json({ message: "Mentor access required" });
+    return;
+  }
+  next();
+};

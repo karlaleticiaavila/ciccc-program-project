@@ -39,7 +39,7 @@ export const createFeedback = async (
 
     const populatedFeedback = await feedback.populate(
   "mentorId",
-  "name email profilePicture"
+  "name profilePicture"
 );
 
 
@@ -65,10 +65,14 @@ export const getFeedbackByMilestone = async (
   try {
     const { milestoneId } = req.params;
 
+    if (!await Milestone.exists({ _id: milestoneId, isPublic: true })) {
+      return res.status(404).json({ message: "Public milestone not found" });
+    }
+
     const feedback = await Feedback.find({
       milestoneId,
     })
-      .populate("mentorId", "name email profilePicture")
+      .populate("mentorId", "name profilePicture")
       .sort({ createdAt: -1 });
 
     return res.status(200).json(feedback);

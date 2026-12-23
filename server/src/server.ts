@@ -1,6 +1,7 @@
 import "dotenv/config";
 
-import express, { Request, Response } from "express";
+import express, { Request, Response, NextFunction } from "express";
+import multer from "multer";
 import cors from "cors";
 import http from "http";
 import { Server } from "socket.io";
@@ -39,6 +40,17 @@ app.use("/api/milestones", milestoneRoutes);
 app.use("/api/evidence", evidenceRoutes);
 app.use("/api/feedback", feedbackRoutes);
 
+app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(error);
+  if (error instanceof multer.MulterError) {
+    return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ message: "Invalid upload" });
+  }
+  if (error instanceof Error && error.message.startsWith("Unsupported file type")) {
+    return res.status(400).json({ message: "Unsupported file type" });
+  }
+  return res.status(500).json({ message: "Unexpected server error" });
+});
+
 app.get("/", (_req: Request, res: Response) => {
   res.send("Who Are You Becoming API 🚀");
 });
@@ -53,8 +65,10 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 5000;
 
-connectDB();
-
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error("JWT_SECRET must be at least 32 characters");
+}
+await connectDB();
 server.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });

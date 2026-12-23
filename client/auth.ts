@@ -80,7 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
 
   callbacks: {
-    async jwt({ token, account, user }) {
+    async jwt({ token, account, user, profile }) {
       // GOOGLE
       if (
         account?.provider === "google" &&
@@ -88,12 +88,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.name &&
         token.email
       ) {
+        if (profile?.email_verified !== true) {
+          throw new Error("Google email is not verified");
+        }
+        if (!process.env.OAUTH_SYNC_SECRET || process.env.OAUTH_SYNC_SECRET.length < 32) {
+          throw new Error("OAuth bridge is not configured");
+        }
         const response = await fetch(
           `${process.env.BACKEND_URL}/api/users/sync`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              "x-oauth-sync-secret": process.env.OAUTH_SYNC_SECRET,
             },
             body: JSON.stringify({
               googleId: account.providerAccountId,
@@ -127,12 +134,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         account?.provider === "apple" &&
         account.providerAccountId
       ) {
+        if (!process.env.OAUTH_SYNC_SECRET || process.env.OAUTH_SYNC_SECRET.length < 32) {
+          throw new Error("OAuth bridge is not configured");
+        }
         const response = await fetch(
           `${process.env.BACKEND_URL}/api/users/sync-apple`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              "x-oauth-sync-secret": process.env.OAUTH_SYNC_SECRET,
             },
             body: JSON.stringify({
               appleId: account.providerAccountId,

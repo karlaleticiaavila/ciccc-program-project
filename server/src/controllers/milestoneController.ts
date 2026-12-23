@@ -27,7 +27,7 @@ export const createMilestone = async (
       userId,
     });
 
-    io.emit("milestoneCreated", milestone);
+
 
     res.status(201).json({
       message: "Milestone created successfully",
@@ -147,7 +147,7 @@ export const updateMilestone = async (
       return;
     }
 
-    io.emit("milestoneUpdated", milestone);
+    io.emit("milestoneUpdated");
 
     res.status(200).json({
       message: "Milestone updated successfully",
@@ -189,10 +189,7 @@ export const deleteMilestone = async (
       return;
     }
 
-    io.emit("milestoneDeleted", {
-      milestoneId: milestone._id,
-      userId,
-    });
+    if (milestone.isPublic) io.emit("milestoneDeleted");
 
     res.status(200).json({
       message: "Milestone deleted successfully",
@@ -250,7 +247,7 @@ export const updateMilestoneVisibility = async (
       return;
     }
 
-    io.emit("milestoneUpdated", milestone);
+    io.emit("milestoneUpdated");
 
     res.status(200).json({
       message: isPublic

@@ -34,6 +34,7 @@ const UserSchema = new Schema<IUser>(
 
     passwordHash: {
       type: String,
+      select: false,
     },
 
     email: {

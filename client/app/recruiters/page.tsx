@@ -1,5 +1,9 @@
 "use client";
 
+import type { Evidence } from "../../lib/types/evidence";
+
+import { getApiUrl } from "../../lib/api";
+
 import {
   useCallback,
   useEffect,
@@ -27,15 +31,6 @@ type RecruiterMilestone = {
   };
 };
 
-type Evidence = {
-  _id: string;
-  title: string;
-  type: string;
-  url: string;
-  description?: string;
-  milestoneId: string;
-  resourceType?: string;
-};
 
 type Candidate = {
   id: string;
@@ -68,8 +63,7 @@ export default function RecruitersPage() {
     useState<Record<string, Evidence[]>>({});
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:5000";
+    getApiUrl();
 
   const fetchEvidenceForMilestones = useCallback(
     async (publicMilestones: RecruiterMilestone[]) => {

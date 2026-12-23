@@ -1,5 +1,7 @@
 "use client";
 
+import { getApiUrl } from "../../lib/api";
+
 import { FormEvent, useState } from "react";
 import { useSession } from "next-auth/react";
 
@@ -47,7 +49,7 @@ export default function CreateMilestoneForm({
       setMessage("");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/milestones`,
+        `${getApiUrl()}/api/milestones`,
         {
           method: "POST",
           headers: {

@@ -9,13 +9,14 @@ import {
   getPublicEvidenceByMilestone
 } from "../controllers/evidenceController.js";
 
+import { authMiddleware } from "../middleware/authMiddleware.js";
 import upload from "../middleware/upload.js";
 
 const router = express.Router();
 
-router.post("/", upload.single("file"), createEvidence);
+router.post("/", authMiddleware, upload.single("file"), createEvidence);
 
-router.get("/", getEvidence);
+router.get("/", authMiddleware, getEvidence);
 
 router.get(
   "/public/milestone/:milestoneId",
@@ -24,12 +25,12 @@ router.get(
 
 router.get(
   "/milestone/:milestoneId",
-  getEvidenceByMilestone
+  authMiddleware, getEvidenceByMilestone
 );
 
-router.get("/:id", getEvidenceById);
+router.get("/:id", authMiddleware, getEvidenceById);
 
-router.put("/:id", updateEvidence);
-router.delete("/:id", deleteEvidence);
+router.put("/:id", authMiddleware, updateEvidence);
+router.delete("/:id", authMiddleware, deleteEvidence);
 
 export default router;

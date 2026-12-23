@@ -1,5 +1,9 @@
 "use client";
 
+import type { Evidence } from "../../lib/types/evidence";
+
+import { getApiUrl } from "../../lib/api";
+
 import {
   FormEvent,
   useEffect,
@@ -33,14 +37,12 @@ interface Feedback {
   mentorId?: Creator;
 }
 
-interface Evidence {
-  _id: string;
-  title: string;
-  type: string;
-  url: string;
-  description?: string;
-  milestoneId: string;
-  resourceType?: string;
+
+function addFeedback(current: Record<string, Feedback[]>, milestoneId: string, item: Feedback) {
+  const existing = current[milestoneId] || [];
+  return existing.some((entry) => entry._id === item._id)
+    ? current
+    : { ...current, [milestoneId]: [item, ...existing] };
 }
 
 export default function MentorsPage() {
@@ -74,10 +76,11 @@ export default function MentorsPage() {
   ] = useState<string | null>(null);
 
   const [error, setError] = useState("");
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(new Set());
+  const markAvatarFailed = (url: string) => setFailedAvatars((previous) => new Set(previous).add(url));
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:5000";
+    getApiUrl();
 
   useEffect(() => {
     const loadMilestones = async () => {
@@ -199,7 +202,7 @@ export default function MentorsPage() {
 
   // REAL-TIME FEEDBACK
   useEffect(() => {
-    if (!socket.connected) {
+    if (process.env.NEXT_PUBLIC_API_URL && !socket.connected) {
       socket.connect();
     }
 
@@ -210,29 +213,7 @@ export default function MentorsPage() {
       milestoneId: string;
       feedback: Feedback;
     }) => {
-      setFeedback((current) => {
-        const existing =
-          current[milestoneId] || [];
-
-        const alreadyExists =
-          existing.some(
-            (item) =>
-              item._id ===
-              newFeedback._id
-          );
-
-        if (alreadyExists) {
-          return current;
-        }
-
-        return {
-          ...current,
-          [milestoneId]: [
-            newFeedback,
-            ...existing,
-          ],
-        };
-      });
+      setFeedback((current) => addFeedback(current, milestoneId, newFeedback));
     };
 
     socket.on(
@@ -298,29 +279,7 @@ export default function MentorsPage() {
       const newFeedback: Feedback =
         JSON.parse(responseText);
 
-      setFeedback((current) => {
-        const existing =
-          current[milestoneId] || [];
-
-        const alreadyExists =
-          existing.some(
-            (item) =>
-              item._id ===
-              newFeedback._id
-          );
-
-        if (alreadyExists) {
-          return current;
-        }
-
-        return {
-          ...current,
-          [milestoneId]: [
-            newFeedback,
-            ...existing,
-          ],
-        };
-      });
+      setFeedback((current) => addFeedback(current, milestoneId, newFeedback));
 
       setMessages((current) => ({
         ...current,
@@ -500,8 +459,9 @@ export default function MentorsPage() {
 
                           <div className="flex items-center gap-4">
                             {milestone.userId
-                              ?.profilePicture ? (
+                              ?.profilePicture && !failedAvatars.has(milestone.userId.profilePicture) ? (
                               <img
+                                onError={() => markAvatarFailed(milestone.userId!.profilePicture!)}
                                 src={
                                   milestone
                                     .userId
@@ -703,8 +663,9 @@ export default function MentorsPage() {
                                       <div className="flex min-w-0 items-center gap-3">
                                         {item
                                           .mentorId
-                                          ?.profilePicture ? (
+                                          ?.profilePicture && !failedAvatars.has(item.mentorId.profilePicture) ? (
                                           <img
+                                            onError={() => markAvatarFailed(item.mentorId!.profilePicture!)}
                                             src={
                                               item
                                                 .mentorId

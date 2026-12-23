@@ -1,5 +1,10 @@
 "use client";
 
+import type { Evidence } from "../../lib/types/evidence";
+
+import { getApiUrl } from "../../lib/api";
+
+import { useSession } from "next-auth/react";
 import {
   useCallback,
   useEffect,
@@ -33,20 +38,6 @@ type JourneyMapProps = {
   onMilestoneSelect: (milestone: Milestone) => void;
 };
 
-type Evidence = {
-  _id: string;
-  title: string;
-  type:
-    | "image"
-    | "certificate"
-    | "link"
-    | "github"
-    | "video"
-    | "document";
-  url: string;
-  description?: string;
-  milestoneId: string;
-};
 
 export default function JourneyMap({
   milestones,
@@ -54,6 +45,8 @@ export default function JourneyMap({
   error,
   onMilestoneSelect,
 }: JourneyMapProps) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken;
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
 
@@ -90,7 +83,7 @@ export default function JourneyMap({
    * Fetch the first image evidence for every milestone.
    */
   useEffect(() => {
-    if (sortedMilestones.length === 0) {
+    if (!accessToken || sortedMilestones.length === 0) {
       setEvidenceImages({});
       return;
     }
@@ -103,7 +96,8 @@ export default function JourneyMap({
           sortedMilestones.map(async (milestone) => {
             try {
               const response = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL}/api/evidence/milestone/${milestone._id}`
+                `${getApiUrl()}/api/evidence/milestone/${milestone._id}`,
+                { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
               );
 
               if (!response.ok) {
@@ -160,7 +154,7 @@ export default function JourneyMap({
     return () => {
       isCancelled = true;
     };
-  }, [sortedMilestones]);
+  }, [sortedMilestones, accessToken]);
 
   /*
    * Build React Flow nodes + edges.

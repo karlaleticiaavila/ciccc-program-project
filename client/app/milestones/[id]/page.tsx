@@ -1,23 +1,13 @@
 "use client";
 
+import type { Evidence } from "../../../lib/types/evidence";
+
+import { getApiUrl } from "../../../lib/api";
+
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 
-type Evidence = {
-  _id: string;
-  title: string;
-  type:
-    | "image"
-    | "certificate"
-    | "link"
-    | "github"
-    | "video"
-    | "document";
-  url: string;
-  description?: string;
-  milestoneId: string;
-};
 
 type PublicMilestone = {
   _id: string;
@@ -55,7 +45,7 @@ export default function PublicMilestonePage() {
         setError("");
 
         const milestoneResponse = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/milestones/public/${id}`
+            `${getApiUrl()}/api/milestones/public/${id}`
         );
 
         if (!milestoneResponse.ok) {
@@ -70,7 +60,7 @@ export default function PublicMilestonePage() {
         setMilestone(milestoneData);
 
         const evidenceResponse = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/evidence/milestone/${id}`
+          `${getApiUrl()}/api/evidence/public/milestone/${id}`
         );
 
         if (evidenceResponse.ok) {
